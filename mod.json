@@ -1,17 +1,11 @@
 {
-	"geode": "$GEODE_VERSION",
-	"gd": {
-		"win": "2.2081",
-		"android": "2.2081",
-		"mac": "2.2081",
-		"ios": "2.2081"
-	},
-	"id": "$MOD_ID",
-	"name": "$MOD_NAME",
-	"version": "$MOD_VERSION",
-	"developer": "$MOD_DEVELOPER",
-	"description": "$MOD_DESCRIPTION",
-	"dependencies": {
-		"geode.node-ids": ">=v1.23.3"
-	}
+  "geode": "4.0.0",
+  "gd": {
+    "win": "2.2093"
+  },
+  "id": "seu_nome.gd_neat_ai",
+  "name": "GD NEAT AI",
+  "version": "v1.0.0",
+  "developer": "Voce",
+  "description": "IA baseada em NEAT com simulador headless para Geometry Dash."
 }
