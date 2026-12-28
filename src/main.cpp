@@ -1,100 +1,96 @@
-/**
- * Include the Geode headers.
- */
 #include <Geode/Geode.hpp>
+#include <Geode/modify/LevelInfoLayer.hpp>
+#include <Geode/modify/EditLevelLayer.hpp>
+#include <Geode/modify/LevelPage.hpp>
+#include <Geode/modify/PlayLayer.hpp>
+#include "ui/NeatPopup.hpp"
 
-/**
- * Brings cocos2d and all Geode namespaces to the current scope.
- */
 using namespace geode::prelude;
 
-/**
- * `$modify` lets you extend and modify GD's classes.
- * To hook a function in Geode, simply $modify the class
- * and write a new function definition with the signature of
- * the function you want to hook.
- *
- * Here we use the overloaded `$modify` macro to set our own class name,
- * so that we can use it for button callbacks.
- *
- * Notice the header being included, you *must* include the header for
- * the class you are modifying, or you will get a compile error.
- *
- * Another way you could do this is like this:
- *
- * struct MyMenuLayer : Modify<MyMenuLayer, MenuLayer> {};
- */
-#include <Geode/modify/MenuLayer.hpp>
-class $modify(MyMenuLayer, MenuLayer) {
-	/**
-	 * Typically classes in GD are initialized using the `init` function, (though not always!),
-	 * so here we use it to add our own button to the bottom menu.
-	 *
-	 * Note that for all hooks, your signature has to *match exactly*,
-	 * `void init()` would not place a hook!
-	*/
-	bool init() {
-		/**
-		 * We call the original init function so that the
-		 * original class is properly initialized.
-		 */
-		if (!MenuLayer::init()) {
-			return false;
-		}
+// Fases Online
+class $modify(NeatLevelInfo, LevelInfoLayer) {
+    bool init(GJGameLevel* level, bool challenge) {
+        if (!LevelInfoLayer::init(level, challenge)) return false;
+        auto btn = CCMenuItemSpriteExtra::create(
+            CircleButtonSprite::createWithSpriteFrameName("GJ_playBtn2_001.png", 0.7f, CircleBaseColor::Green),
+            this, menu_selector(NeatLevelInfo::onOpenNeat)
+        );
+        if (auto menu = this->getChildByID("left-side-menu")) {
+            menu->addChild(btn);
+            menu->updateLayout();
+        }
+        return true;
+    }
+    void onOpenNeat(CCObject*) { NeatPopup::create(m_level)->show(); }
+};
 
-		/**
-		 * You can use methods from the `geode::log` namespace to log messages to the console,
-		 * being useful for debugging and such. See this page for more info about logging:
-		 * https://docs.geode-sdk.org/tutorials/logging
-		*/
-		log::debug("Hello from my MenuLayer::init hook! This layer has {} children.", this->getChildrenCount());
+// Fases Locais (Editor)
+class $modify(NeatEditLevel, EditLevelLayer) {
+    bool init(GJGameLevel* level) {
+        if (!EditLevelLayer::init(level)) return false;
+        auto btn = CCMenuItemSpriteExtra::create(
+            CircleButtonSprite::createWithSpriteFrameName("GJ_playBtn2_001.png", 0.7f, CircleBaseColor::Green),
+            this, menu_selector(NeatEditLevel::onOpenNeat)
+        );
+        if (auto menu = this->getChildByID("level-actions-menu")) {
+            menu->addChild(btn);
+            menu->updateLayout();
+        }
+        return true;
+    }
+    void onOpenNeat(CCObject*) { NeatPopup::create(m_level)->show(); }
+};
 
-		/**
-		 * See this page for more info about buttons
-		 * https://docs.geode-sdk.org/tutorials/buttons
-		*/
-		auto myButton = CCMenuItemSpriteExtra::create(
-			CCSprite::createWithSpriteFrameName("GJ_likeBtn_001.png"),
-			this,
-			/**
-			 * Here we use the name we set earlier for our modify class.
-			*/
-			menu_selector(MyMenuLayer::onMyButton)
-		);
+// Fases Principais (Stereo Madness, etc.)
+class $modify(NeatLevelPage, LevelPage) {
+    void updateDynamicPage(GJGameLevel* level) {
+        LevelPage::updateDynamicPage(level);
+        if (!level || level->m_levelID <= 0) return;
 
-		/**
-		 * Here we access the `bottom-menu` node by its ID, and add our button to it.
-		 * Node IDs are a Geode feature, see this page for more info about it:
-		 * https://docs.geode-sdk.org/tutorials/nodetree
-		*/
-		auto menu = this->getChildByID("bottom-menu");
-		menu->addChild(myButton);
+        if (!this->getChildByID("neat-ai-menu")) {
+            auto menu = CCMenu::create();
+            menu->setID("neat-ai-menu");
+            menu->setPosition({CCDirector::sharedDirector()->getWinSize().width * 0.85f, 160.f});
+            auto btn = CCMenuItemSpriteExtra::create(
+                CircleButtonSprite::createWithSpriteFrameName("GJ_playBtn2_001.png", 0.75f, CircleBaseColor::Green),
+                this, menu_selector(NeatLevelPage::onOpenNeat)
+            );
+            menu->addChild(btn);
+            this->addChild(menu, 10);
+        }
+    }
+    void onOpenNeat(CCObject*) {
+        if (m_level) NeatPopup::create(m_level)->show();
+    }
+};
 
-		/**
-		 * The `_spr` string literal operator just prefixes the string with
-		 * your mod id followed by a slash. This is good practice for setting your own node ids.
-		*/
-		myButton->setID("my-button"_spr);
+// IA jogando ao vivo no PlayLayer
+class $modify(NeatPlayLayer, PlayLayer) {
+    struct Fields {
+        bool lastHold = false;
+    };
 
-		/**
-		 * We update the layout of the menu to ensure that our button is properly placed.
-		 * This is yet another Geode feature, see this page for more info about it:
-		 * https://docs.geode-sdk.org/tutorials/layouts
-		*/
-		menu->updateLayout();
+    void postUpdate(float dt) {
+        PlayLayer::postUpdate(dt);
+        if (!g_aiPlayingLive || !m_player1 || m_player1->m_isDead) return;
 
-		/**
-		 * We return `true` to indicate that the class was properly initialized.
-		 */
-		return true;
-	}
+        PlayerState p;
+        p.x = m_player1->getPositionX();
+        p.y = m_player1->getPositionY();
+        p.velY = static_cast<float>(m_player1->m_yVelocity) * 60.f;
+        p.onGround = m_player1->m_isOnGround;
+        p.isShip = m_player1->m_isShip;
 
-	/**
-	 * This is the callback function for the button we created earlier.
-	 * The signature for button callbacks must always be the same,
-	 * return type `void` and taking a `CCObject*`.
-	*/
-	void onMyButton(CCObject*) {
-		FLAlertLayer::create("Geode", "Hello from my custom mod!", "OK")->show();
-	}
+        auto vis = Sim::buildVision(g_liveLevelData, p);
+        bool hold = NeatTrainer::get().bestGenome.evaluate(vis) > 0.5f;
+
+        if (hold && !m_fields->lastHold) m_player1->pushButton(PlayerButton::Jump);
+        else if (!hold && m_fields->lastHold) m_player1->releaseButton(PlayerButton::Jump);
+        m_fields->lastHold = hold;
+    }
+
+    void onQuit() {
+        g_aiPlayingLive = false;
+        PlayLayer::onQuit();
+    }
 };
