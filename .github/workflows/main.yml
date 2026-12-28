@@ -1,0 +1,23 @@
+name: Compilar Mod Geode
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Baixar codigo do repositorio
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Compilar com Geode SDK
+        uses: geode-sdk/build-geode-mod@main
+
+      - name: Salvar arquivo .geode para download
+        uses: actions/upload-artifact@v4
+        with:
+          name: gd-neat-ai-geode
+          path: "**/*.geode"
